@@ -90,6 +90,7 @@ import { useInvoiceRole } from "@/hooks/useInvoiceRole";
 import CursorOverlay from "@/components/CursorOverlay";
 import ReconnectionBanner from "@/components/ReconnectionBanner";
 import SplitSummaryCard from "@/components/invoice/SplitSummaryCard";
+import LineItemRow from "@/components/LineItemRow";
 
 const RecipientPieChart = dynamic(() => import("@/components/RecipientPieChart"), { ssr: false });
 const InvoiceQR = dynamic(() => import("@/components/InvoiceQR"), { ssr: false });
@@ -763,14 +764,12 @@ export default function InvoiceDetailPage({ params }: Props) {
               </thead>
               <tbody className="divide-y divide-gray-700/50">
                 {invoice.payments.map((p, i) => (
-                  <tr key={i} className="hover:bg-gray-700/30 transition-colors">
-                    <td className="px-4 py-2 font-mono text-gray-300 truncate max-w-[200px]" title={p.payer}>
-                      {truncateAddress(p.payer)}
-                    </td>
-                    <td className="px-4 py-2 text-right text-indigo-300 font-medium">
-                      <AmountDisplay amount={p.amount} inline />
-                    </td>
-                  </tr>
+                  <LineItemRow
+                    key={i}
+                    type="payment"
+                    address={p.payer}
+                    amount={p.amount}
+                  />
                 ))}
               </tbody>
             </table>

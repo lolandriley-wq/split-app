@@ -45,7 +45,10 @@ export default function InvoiceListSentinel({
     );
 
     observer.observe(el);
-    return () => observer.disconnect();
+
+    return () => {
+      observer.disconnect();
+    };
   }, [onVisible, rootMargin]);
 
   return (

@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import type { Invoice } from '@stellar-split/sdk';
 import { formatAmount } from '@stellar-split/sdk';
 import { DEFAULT_ACCENT_COLOR, type BrandSettings } from '@/lib/brandSettings';
+import { useToast } from '@/hooks/useToast';
 
 interface Props {
   invoice: Invoice;
@@ -40,16 +41,13 @@ async function fetchLogoDataUrl(url: string): Promise<string | null> {
 
 export default function InvoiceExportButton({ invoice, total, branding }: Props) {
   const [loading, setLoading] = useState(false);
+  const { addToast } = useToast();
 
   const handleExport = useCallback(async () => {
     setLoading(true);
     try {
-      // Lazy-load @react-pdf/renderer so it doesn't bloat the initial bundle
       const { pdf, Document, Page, Text, View, StyleSheet, Image } = await import('@react-pdf/renderer');
 
-      // Resolve branding: prefer the prop handed down from the invoice page,
-      // but fall back to fetching the creator's settings so exports triggered
-      // elsewhere stay branded.
       let brand = branding ?? null;
       if (!brand) {
         try {
@@ -185,19 +183,54 @@ export default function InvoiceExportButton({ invoice, total, branding }: Props)
       a.download = `invoice-${invoice.id}.pdf`;
       a.click();
       URL.revokeObjectURL(url);
+    } catch (error) {
+      addToast({
+        type: 'error',
+        message: 'Failed to export invoice. Please try again.',
+      });
+      console.error('Export error:', error);
     } finally {
       setLoading(false);
     }
-  }, [invoice, total, branding]);
+  }, [invoice, total, branding, addToast]);
 
   return (
     <button
       type="button"
       onClick={handleExport}
       disabled={loading}
-      className="px-3 py-1.5 rounded-lg bg-gray-700 hover:bg-gray-600 text-sm font-semibold transition-colors disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+      className="px-3 py-1.5 rounded-lg bg-gray-700 hover:bg-gray-600 text-sm font-semibold transition-colors disabled:opacity-50 disabled:hover:bg-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 flex items-center gap-2"
     >
-      {loading ? 'Generating…' : '↓ Export PDF'}
+      {loading ? (
+        <>
+          <svg
+            className="animate-spin h-4 w-4"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <circle
+              className="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              strokeWidth="4"
+            />
+            <path
+              className="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+            />
+          </svg>
+          Generating…
+        </>
+      ) : (
+        <>
+          ↓ Export PDF
+        </>
+      )}
     </button>
   );
 }

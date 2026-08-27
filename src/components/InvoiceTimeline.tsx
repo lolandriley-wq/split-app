@@ -25,6 +25,26 @@ interface Props {
   invoiceId: string;
 }
 
+const timelineStyles = `
+  @media (prefers-reduced-motion: no-preference) {
+    .timeline-entry-details {
+      overflow: hidden;
+      transition: max-height 300ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .timeline-entry-details[data-expanded="false"] {
+      max-height: 0;
+    }
+    .timeline-entry-details[data-expanded="true"] {
+      max-height: 500px;
+    }
+  }
+  @media (prefers-reduced-motion) {
+    .timeline-entry-details {
+      overflow: visible;
+    }
+  }
+`;
+
 const STELLAR_EXPERT_BASE =
   process.env.NEXT_PUBLIC_STELLAR_NETWORK === 'mainnet'
     ? 'https://stellar.expert/explorer/public/tx'
@@ -63,6 +83,7 @@ export default function InvoiceTimeline({ invoiceId }: Props) {
   const [loading, setLoading] = useState(true);
   const [nextCursor, setNextCursor] = useState<string | undefined>();
   const [loadingMore, setLoadingMore] = useState(false);
+  const [expandedEntries, setExpandedEntries] = useState<Set<number>>(new Set());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -81,6 +102,18 @@ export default function InvoiceTimeline({ invoiceId }: Props) {
     setEvents((prev) => [...prev, ...older]);
     setNextCursor(nc);
     setLoadingMore(false);
+  };
+
+  const toggleExpanded = (index: number) => {
+    setExpandedEntries((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) {
+        next.delete(index);
+      } else {
+        next.add(index);
+      }
+      return next;
+    });
   };
 
   if (loading) {
@@ -108,54 +141,84 @@ export default function InvoiceTimeline({ invoiceId }: Props) {
   }
 
   return (
-    <div>
-      <ol className="relative border-l border-gray-700 ml-2 space-y-6">
-        {events.map((evt, i) => {
-          const meta = EVENT_META[evt.type] ?? EVENT_META.Created;
-          return (
-            <li key={i} className="pl-6 relative">
-              {/* dot */}
-              <span
-                className={`absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full border-2 border-gray-900 ${meta.dot}`}
-                aria-hidden="true"
-              />
-              <div className="flex flex-wrap items-start gap-x-2 gap-y-0.5">
-                <span className={`font-medium text-sm ${meta.color}`}>
-                  {meta.icon} {evt.type.replace(/([A-Z])/g, ' $1').trim()}
-                </span>
-                <RelativeTime iso={new Date(evt.timestamp * 1000).toISOString()} className="text-xs text-gray-500 cursor-default" />
-              </div>
-              <p className="text-xs text-gray-400 mt-0.5">{evt.description}</p>
-              {evt.actor && (
-                <div className="mt-0.5">
-                  <WalletAddress address={evt.actor} truncate showCopy />
-                </div>
-              )}
-              {evt.txHash && (
-                <a
-                  href={`${STELLAR_EXPERT_BASE}/${evt.txHash}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-indigo-400 hover:underline mt-0.5 inline-block font-mono"
-                >
-                  {evt.txHash.slice(0, 8)}…{evt.txHash.slice(-6)} ↗
-                </a>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+    <>
+      <style>{timelineStyles}</style>
+      <div>
+        <ol className="relative border-l border-gray-700 ml-2 space-y-6">
+          {events.map((evt, i) => {
+            const meta = EVENT_META[evt.type] ?? EVENT_META.Created;
+            const isExpanded = expandedEntries.has(i);
+            const hasDetails = evt.actor || evt.txHash;
 
-      {nextCursor && (
-        <button
-          type="button"
-          onClick={loadOlder}
-          disabled={loadingMore}
-          className="mt-6 w-full py-2 text-sm text-gray-400 hover:text-gray-200 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors disabled:opacity-50"
-        >
-          {loadingMore ? 'Loading…' : 'Load older events'}
-        </button>
-      )}
-    </div>
+            return (
+              <li key={i} className="pl-6 relative">
+                {/* dot */}
+                <span
+                  className={`absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full border-2 border-gray-900 ${meta.dot}`}
+                  aria-hidden="true"
+                />
+                <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-0.5">
+                  <div className="flex-1">
+                    <button
+                      onClick={() => hasDetails && toggleExpanded(i)}
+                      className={`${hasDetails ? 'cursor-pointer hover:opacity-70' : ''} text-left font-medium text-sm ${meta.color} transition-opacity`}
+                      disabled={!hasDetails}
+                    >
+                      {meta.icon} {evt.type.replace(/([A-Z])/g, ' $1').trim()}
+                      {hasDetails && (
+                        <span className="ml-1 inline-block transform transition-transform" style={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }}>
+                          ▼
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                  <RelativeTime iso={new Date(evt.timestamp * 1000).toISOString()} className="text-xs text-gray-500 cursor-default" />
+                </div>
+                <p className="text-xs text-gray-400 mt-0.5">{evt.description}</p>
+
+                <div
+                  className="timeline-entry-details"
+                  data-expanded={isExpanded}
+                  style={{
+                    overflow: 'hidden',
+                    maxHeight: isExpanded ? '500px' : '0',
+                    transition: 'max-height 300ms cubic-bezier(0.4, 0, 0.2, 1)',
+                  }}
+                >
+                  <div className="mt-0.5 space-y-0.5">
+                    {evt.actor && (
+                      <div>
+                        <WalletAddress address={evt.actor} truncate showCopy />
+                      </div>
+                    )}
+                    {evt.txHash && (
+                      <a
+                        href={`${STELLAR_EXPERT_BASE}/${evt.txHash}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-indigo-400 hover:underline inline-block font-mono"
+                      >
+                        {evt.txHash.slice(0, 8)}…{evt.txHash.slice(-6)} ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+
+        {nextCursor && (
+          <button
+            type="button"
+            onClick={loadOlder}
+            disabled={loadingMore}
+            className="mt-6 w-full py-2 text-sm text-gray-400 hover:text-gray-200 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors disabled:opacity-50"
+          >
+            {loadingMore ? 'Loading…' : 'Load older events'}
+          </button>
+        )}
+      </div>
+    </>
   );
 }

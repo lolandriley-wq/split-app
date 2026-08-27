@@ -217,7 +217,6 @@ describe('LineItemRow', () => {
   });
 
   test('calls onDragStart when drag starts', async () => {
-    const user = userEvent.setup();
     const onDragStart = vi.fn();
 
     const { container } = render(
@@ -234,7 +233,8 @@ describe('LineItemRow', () => {
     );
 
     const row = container.querySelector('tr') as HTMLElement;
-    await user.pointer({ keys: '[MouseLeft>]', target: row });
+    const dragEvent = new DragEvent('dragstart', { bubbles: true });
+    row.dispatchEvent(dragEvent);
 
     expect(onDragStart).toHaveBeenCalled();
   });

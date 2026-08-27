@@ -347,22 +347,21 @@ describe('InvoiceTimeline', () => {
 
   test('loads older events when "Load older events" button is clicked', async () => {
     const user = userEvent.setup();
-    const mockGetEvents = vi
-      .fn()
-      .mockResolvedValueOnce({ events: mockEvents, nextCursor: 'cursor123' })
-      .mockResolvedValueOnce({
-        events: [
-          {
-            type: 'Archived',
-            description: 'Invoice archived',
-            timestamp: Math.floor(Date.now() / 1000) - 86400,
-          },
-        ],
-      });
 
     vi.doMock('@/lib/stellar', () => ({
       splitClient: {
-        getInvoiceEvents: mockGetEvents,
+        getInvoiceEvents: vi
+          .fn()
+          .mockResolvedValueOnce({ events: mockEvents, nextCursor: 'cursor123' })
+          .mockResolvedValueOnce({
+            events: [
+              {
+                type: 'Archived',
+                description: 'Invoice archived',
+                timestamp: Math.floor(Date.now() / 1000) - 86400,
+              },
+            ],
+          }),
       },
     }));
 
@@ -376,7 +375,7 @@ describe('InvoiceTimeline', () => {
     await user.click(loadButton);
 
     await waitFor(() => {
-      expect(mockGetEvents).toHaveBeenCalledWith('test-invoice', 'cursor123');
+      expect(screen.getByText('Invoice archived')).toBeInTheDocument();
     });
   });
 });
